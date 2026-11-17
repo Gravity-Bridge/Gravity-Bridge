@@ -18,6 +18,10 @@ const (
 	MaxCosmosReceiverLength = 256
 	// MaxInvalidationIdLength is the maximum length of a logic call invalidation id in Ethereum claims.
 	MaxInvalidationIdLength = 32
+	// MaxValsetMembers bounds the members of a ValsetUpdated claim. Real valsets come from the staking
+	// set (bounded by MaxValidators) and one this large could not be relayed within an Ethereum block,
+	// so an honest event never reaches it.
+	MaxValsetMembers = 10000
 )
 
 // ValidateClaimFieldLengths enforces maximum lengths on oracle claim string fields
@@ -59,6 +63,9 @@ func ValidateClaimFieldLengths(claim EthereumClaim) error {
 	case *MsgValsetUpdatedClaim:
 		if err := validateERC20AddressField(c.RewardToken, "reward token"); err != nil {
 			return err
+		}
+		if len(c.Members) > MaxValsetMembers {
+			return errorsmod.Wrapf(ErrInvalidClaim, "too many valset members: %d > %d", len(c.Members), MaxValsetMembers)
 		}
 
 	case *MsgLogicCallExecutedClaim:
