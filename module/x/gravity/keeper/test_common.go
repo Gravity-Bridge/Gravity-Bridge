@@ -835,6 +835,14 @@ func NewTestMsgUnDelegateValidator(address sdk.ValAddress, amt sdkmath.Int) *sta
 
 // minMeta builds a minimal valid banktypes.Metadata for a given denom.
 // Useful across keeper tests that need to populate CosmosBridgeableTokens.
+// allowlistDenom gives denom matching bank metadata and CosmosBridgeableTokens entries, which every
+// cosmos-originated mapping requires.
+func allowlistDenom(ctx sdk.Context, input TestInput, denom string) {
+	meta := minMeta(denom)
+	input.BankKeeper.SetDenomMetaData(ctx, meta)
+	input.GravityKeeper.SetCosmosBridgeableToken(ctx, meta)
+}
+
 func minMeta(denom string) banktypes.Metadata {
 	// nolint: exhaustruct
 	return banktypes.Metadata{

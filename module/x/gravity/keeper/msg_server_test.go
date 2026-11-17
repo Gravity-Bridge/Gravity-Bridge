@@ -291,6 +291,10 @@ func TestSendToEthCosmosBridgeableTokensAllowlist(t *testing.T) {
 	require.Error(t, err, "cosmos-originated token not on allowlist must be rejected even when other tokens are allowed")
 	require.Contains(t, err.Error(), "CosmosBridgeableTokens whitelist")
 
+	// Mappings are set directly above without governance approval; approve them so the deferred
+	// invariant assertion sees consistent state.
+	allowlistDenom(ctx, input, cosmosToken2Denom)
+
 	// Suppress unused variable warning
 	_ = ethTokenContractAddr
 }

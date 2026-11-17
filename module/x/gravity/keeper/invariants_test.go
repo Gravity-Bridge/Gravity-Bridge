@@ -233,12 +233,38 @@ func TestValidateCrossListIntegrity_Valid(t *testing.T) {
 	require.NoError(t, ValidateCrossListIntegrity(ctx, k))
 
 	// Single valid mapping → passes
+	allowlistDenom(ctx, input, "footoken")
 	require.NoError(t, k.setCosmosOriginatedMapping(ctx, "footoken", *erc20A))
 	require.NoError(t, ValidateCrossListIntegrity(ctx, k))
 
 	// Two independent valid mappings → passes
+	allowlistDenom(ctx, input, "bartoken")
 	require.NoError(t, k.setCosmosOriginatedMapping(ctx, "bartoken", *erc20B))
 	require.NoError(t, ValidateCrossListIntegrity(ctx, k))
+}
+
+// TestValidateCrossListIntegrity_AllowlistMismatch verifies that a cosmos-originated mapping is reported
+// when its denom has no CosmosBridgeableTokens entry or its bank metadata has drifted from that entry.
+func TestValidateCrossListIntegrity_AllowlistMismatch(t *testing.T) {
+	input := CreateTestEnv(t)
+	ctx := input.Context
+	k := input.GravityKeeper
+
+	erc20, err := types.NewEthAddress("0x429881672B9AE42b8EbA0E26cD9C73711b891Ca5")
+	require.NoError(t, err)
+	allowlistDenom(ctx, input, "footoken")
+	require.NoError(t, k.setCosmosOriginatedMapping(ctx, "footoken", *erc20))
+	require.NoError(t, ValidateCrossListIntegrity(ctx, k))
+
+	drifted := minMeta("footoken")
+	drifted.Name = driftedMetaName
+	input.BankKeeper.SetDenomMetaData(ctx, drifted)
+	require.ErrorContains(t, ValidateCrossListIntegrity(ctx, k), "does not match governance-approved")
+	input.BankKeeper.SetDenomMetaData(ctx, minMeta("footoken"))
+	require.NoError(t, ValidateCrossListIntegrity(ctx, k))
+
+	k.DeleteCosmosBridgeableToken(ctx, "footoken")
+	require.ErrorContains(t, ValidateCrossListIntegrity(ctx, k), "not in the CosmosBridgeableTokens whitelist")
 }
 
 // TestValidateCrossListIntegrity_OrphanedEntries verifies that entries present on only one
@@ -420,6 +446,7 @@ func TestStoreValidityInvariant(t *testing.T) {
 	require.False(t, broken, res)
 
 	// Valid mapping → passes
+	allowlistDenom(ctx, input, denomA)
 	require.NoError(t, k.setCosmosOriginatedMapping(ctx, denomA, *erc20A))
 	res, broken = StoreValidityInvariant(k)(ctx)
 	require.False(t, broken, res)
