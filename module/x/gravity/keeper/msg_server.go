@@ -672,13 +672,10 @@ func (k msgServer) ERC20DeployedClaim(c context.Context, msg *types.MsgERC20Depl
 			return nil, errorsmod.Wrap(err, "token not whitelisted for DeployErc20")
 		}
 	}
-	// in the case of a noop, no validation is needed, in the case the event has already been observed
-	// we skip validation which would prevent the validator from catching up on missed events
-	if msg.EventNonce > k.GetLastObservedEventNonce(ctx) && !isERC20DeployedNoop(*msg, *contract) {
-		if err := k.validateERC20DeployedClaim(ctx, *msg, *contract); err != nil {
-			return nil, err
-		}
-	}
+	// validateERC20DeployedClaim (allowlist, metadata match, duplicate mapping) deliberately runs only
+	// in handleErc20Deployed. Gravity.sol deployERC20 is permissionless and the orchestrator only
+	// filters stateless problems, so rejecting a stateful failure here would leave every validator
+	// unable to vote on the event and halt the oracle. At execution a failure just leaves no mapping.
 
 	any, err := codectypes.NewAnyWithValue(msg)
 	if err != nil {

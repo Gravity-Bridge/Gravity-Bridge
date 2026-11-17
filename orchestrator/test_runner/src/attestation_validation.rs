@@ -614,8 +614,8 @@ pub async fn attestation_hash_integrity_test(
 ///
 /// Verifies that:
 /// 1. A denom containing AttestationSeparator is rejected by ValidateStrictDenom
-/// 2. A fresh forged claim is rejected without an attestation or nonce advancement
-/// 3. A late forged vote is stored separately but never observed or executed
+/// 2. A late forged vote is stored separately but never observed or executed
+/// 3. A fresh forged vote at the next nonce is admitted alone and never observed or executed
 /// 4. The approved real deployment reaches quorum without altering the escrowed token's mapping
 /// 5. The forged claim and the real deployment have different hashes
 #[allow(clippy::too_many_arguments)]
@@ -981,54 +981,12 @@ async fn erc20_deployed_claim_hash_collision(
         event_nonce,
         "Reserved validator must be ready to vote on the observed deployment"
     );
-    let forged_result = send_ethereum_claims(
-        contact,
-        keys[0].orch_key,
-        vec![],
-        vec![],
-        vec![Erc20DeployedEvent {
-            event_nonce: event_nonce + 1,
-            ..forged_event.clone()
-        }],
-        vec![],
-        vec![],
-        get_fee(None),
-    )
-    .await;
-    let rejection = match forged_result {
-        Err(error) => error.to_string(),
-        Ok(transaction) => {
-            assert_ne!(
-                transaction.code(),
-                0,
-                "Fresh forged deployment was admitted"
-            );
-            transaction.raw_log()
-        }
-    };
-    assert!(
-        rejection.contains("CosmosBridgeableTokens whitelist"),
-        "Unexpected forged deployment rejection: {}",
-        rejection
-    );
-    assert_eq!(
-        get_last_event_nonce_for_validator(
-            grpc_client,
-            reserved_orchestrator,
-            contact.get_prefix()
-        )
-        .await
-        .unwrap(),
-        nonce_before,
-        "Rejected fresh forged deployment advanced the validator nonce"
-    );
-
     let late_vote = send_ethereum_claims(
         contact,
         keys[0].orch_key,
         vec![],
         vec![],
-        vec![forged_event],
+        vec![forged_event.clone()],
         vec![],
         vec![],
         get_fee(None),
@@ -1052,15 +1010,65 @@ async fn erc20_deployed_claim_hash_collision(
         event_nonce,
         "Accepted late vote did not advance the reserved validator nonce"
     );
+
+    // Stateful deployment checks run only at execution, so a fresh forgery at the
+    // next contiguous nonce is admitted as a lone vote that can never reach quorum.
+    let fresh_forged_event = Erc20DeployedEvent {
+        event_nonce: event_nonce + 1,
+        ..forged_event.clone()
+    };
+    let fresh_forged_hash = tmhash(
+        [
+            (event_nonce + 1).to_string(),
+            fresh_forged_event.get_block_height().to_string(),
+            forged_cosmos_denom.clone(),
+            bartoken_eth_addr.to_string(),
+            fresh_forged_event.name.clone(),
+            fresh_forged_event.symbol.clone(),
+            event_decimals.to_string(),
+        ]
+        .join(ATTESTATION_SEPARATOR)
+        .as_bytes(),
+    );
+    let fresh_vote = send_ethereum_claims(
+        contact,
+        keys[0].orch_key,
+        vec![],
+        vec![],
+        vec![fresh_forged_event],
+        vec![],
+        vec![],
+        get_fee(None),
+    )
+    .await
+    .expect("Fresh forged vote at a contiguous nonce should be admitted");
+    assert_eq!(
+        fresh_vote.code(),
+        0,
+        "Fresh forged vote failed: {}",
+        fresh_vote.raw_log()
+    );
+    assert_eq!(
+        get_last_event_nonce_for_validator(
+            grpc_client,
+            reserved_orchestrator,
+            contact.get_prefix()
+        )
+        .await
+        .unwrap(),
+        event_nonce + 1,
+        "Accepted fresh forged vote did not advance the reserved validator nonce"
+    );
     contact
         .wait_for_next_block(TOTAL_TIMEOUT)
         .await
-        .expect("Failed to wait for attestation tally after the late vote");
+        .expect("Failed to wait for attestation tally after the forged votes");
     let all_atts = get_attestations(grpc_client, Some(1000))
         .await
-        .expect("Phase 5: failed to query attestations after the late vote");
-    assert!(
-        !all_atts.iter().any(|att| {
+        .expect("Phase 5: failed to query attestations after the forged votes");
+    let fresh_forged_att = all_atts
+        .iter()
+        .find(|att| {
             att.claim_type == ClaimType::Erc20Deployed as i32
                 && decode_claim_any::<MsgErc20DeployedClaim>(att)
                     .map(|claim| {
@@ -1069,8 +1077,22 @@ async fn erc20_deployed_claim_hash_collision(
                             && claim.cosmos_denom == forged_cosmos_denom
                     })
                     .unwrap_or(false)
-        }),
-        "Rejected fresh forged deployment entered the attestation store"
+        })
+        .expect("Accepted fresh forged vote must have its own attestation");
+    assert!(
+        !fresh_forged_att.observed,
+        "Fresh forged deployment must not be observed"
+    );
+    assert_eq!(
+        fresh_forged_att.votes.len(),
+        1,
+        "Fresh forged attestation must contain only the reserved validator's vote"
+    );
+    assert_eq!(
+        hash_from_claim_any(fresh_forged_att)
+            .expect("Failed to reconstruct fresh forged claim hash"),
+        fresh_forged_hash,
+        "Stored fresh forged claim differs from the submitted claim"
     );
 
     // The late forged claim is stored separately and must remain unobserved.
@@ -1208,8 +1230,8 @@ async fn erc20_deployed_claim_hash_collision(
     );
 
     info!(
-        "ERC20DeployedClaim admission and hash isolation VERIFIED: fresh forgery rejected, \
-         late forgery stored with one vote and unobserved, honest attestation observed \
+        "ERC20DeployedClaim admission and hash isolation VERIFIED: late and fresh forgeries \
+         stored with one vote each and unobserved, honest attestation observed \
          with {} vote(s), escrowed token mapping and balance unchanged.",
         honest_att.votes.len(),
     );
