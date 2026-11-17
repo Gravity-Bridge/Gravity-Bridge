@@ -249,10 +249,12 @@ func (a AttestationHandler) handleBatchSendToEth(ctx sdk.Context, claim types.Ms
 	// OutgoingTxBatchExecuted, which burns contractOrigin.Denom without re-checking it.
 	contractOrigin, err := a.keeper.ClassifyERC20(ctx, *contract)
 	if err != nil {
-		// There is no denom to reconcile against, so the batch is left for governance.
-		a.keeper.PauseBridge(ctx, fmt.Sprintf("BatchSendToEth nonce %d: cannot classify token %s: %v",
+		// Ethereum has already paid this batch out, but there is no denom to burn and nothing correct to do
+		// with the batch. Pausing would leave it in state to time out and return its transactions to the pool
+		// for a second payout if the bridge were resumed. A token that classified when it was batched cannot
+		// stop classifying without a state change we do not understand, so halt the chain.
+		panic(fmt.Sprintf("BatchSendToEth nonce %d: cannot classify token %s: %v",
 			claim.BatchNonce, contract.GetAddress().Hex(), err))
-		return nil
 	}
 
 	// Ethereum has already paid this batch out, so local state has to be cleared or the batch stays
