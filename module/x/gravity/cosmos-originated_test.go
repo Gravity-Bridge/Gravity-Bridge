@@ -34,8 +34,9 @@ func TestCosmosOriginated(t *testing.T) {
 	acceptDepositEvent(tv)
 }
 
-// TestERC20DeployedClaimAllowlist verifies that admission enforces the
-// CosmosBridgeableTokens allowlist before recording votes or advancing nonces.
+// TestERC20DeployedClaimAllowlist verifies that ERC20 deployments are only registered for denoms on
+// the CosmosBridgeableTokens allowlist, and that a deployment for an unlisted denom is rejected at
+// execution without stopping the oracle (Gravity.sol deployERC20 is permissionless).
 func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	input, ctx := keeper.SetupFiveValChain(t)
 	defer func() {
@@ -70,8 +71,9 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	input.BankKeeper.SetDenomMetaData(ctx, fooMetadata)
 	input.BankKeeper.SetDenomMetaData(ctx, barMetadata)
 
-	submitERC20Claim := func(nonce uint64, cosmosDenom, tokenContract, name, symbol string, decimals uint64, accepted bool) {
-		lastObservedNonce := input.GravityKeeper.GetLastObservedEventNonce(ctx)
+	// Every deployment is voted on and observed so the oracle keeps moving; whether a mapping is
+	// created is decided by the attestation handler and checked by the caller.
+	submitERC20Claim := func(nonce uint64, cosmosDenom, tokenContract, name, symbol string, decimals uint64) {
 		var claimHash []byte
 		for validatorIndex, orchAddr := range keeper.OrchAddrs {
 			//nolint: exhaustruct
@@ -85,37 +87,24 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 				Decimals:       decimals,
 				Orchestrator:   orchAddr.String(),
 			}
-			lastValidatorNonce := input.GravityKeeper.GetLastEventNonceByValidator(ctx, keeper.ValAddrs[validatorIndex])
 			_, err := msgServer.ERC20DeployedClaim(ctx, &claim)
-			if accepted {
-				require.NoError(t, err)
-				require.Equal(t, nonce, input.GravityKeeper.GetLastEventNonceByValidator(ctx, keeper.ValAddrs[validatorIndex]))
-			} else {
-				require.ErrorContains(t, err, "denom is not in the CosmosBridgeableTokens whitelist")
-				require.Equal(t, lastValidatorNonce, input.GravityKeeper.GetLastEventNonceByValidator(ctx, keeper.ValAddrs[validatorIndex]))
-			}
+			require.NoError(t, err)
+			require.Equal(t, nonce, input.GravityKeeper.GetLastEventNonceByValidator(ctx, keeper.ValAddrs[validatorIndex]))
 			claimHash, err = claim.ClaimHash()
 			require.NoError(t, err)
-			if !accepted {
-				require.Nil(t, input.GravityKeeper.GetAttestation(ctx, nonce, claimHash))
-			}
 		}
 		EndBlocker(ctx, input.GravityKeeper)
-		if !accepted {
-			require.Equal(t, lastObservedNonce, input.GravityKeeper.GetLastObservedEventNonce(ctx))
-			require.Nil(t, input.GravityKeeper.GetAttestation(ctx, nonce, claimHash))
-			return
-		}
 		require.Equal(t, nonce, input.GravityKeeper.GetLastObservedEventNonce(ctx))
 		attestation := input.GravityKeeper.GetAttestation(ctx, nonce, claimHash)
 		require.NotNil(t, attestation)
 		require.True(t, attestation.Observed)
+		require.NoError(t, input.GravityKeeper.RequireBridgeActive(ctx))
 	}
 
 	// Case 1: allowlist has footoken — footoken ERC20 is registered
 	input.GravityKeeper.SetCosmosBridgeableToken(ctx, fooMetadata)
 
-	submitERC20Claim(1, "footoken", "0x1111111111111111111111111111111111111111", "Foo Token", "FOO", 6, true)
+	submitERC20Claim(1, "footoken", "0x1111111111111111111111111111111111111111", "Foo Token", "FOO", 6)
 	origin, err := input.GravityKeeper.ClassifyDenom(ctx, "footoken")
 	require.NoError(t, err)
 	require.Equal(t, types.AssetOriginCosmos, origin.Origin, "footoken ERC20 should be registered when footoken is on the allowlist")
@@ -124,7 +113,7 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	input.GravityKeeper.DeleteCosmosBridgeableToken(ctx, fooMetadata.Base)
 	input.GravityKeeper.SetCosmosBridgeableToken(ctx, barMetadata)
 
-	submitERC20Claim(2, "bartoken", "0x2222222222222222222222222222222222222222", "Bar Token", "BAR", 6, true)
+	submitERC20Claim(2, "bartoken", "0x2222222222222222222222222222222222222222", "Bar Token", "BAR", 6)
 	origin, err = input.GravityKeeper.ClassifyDenom(ctx, "bartoken")
 	require.NoError(t, err)
 	require.Equal(t, types.AssetOriginCosmos, origin.Origin, "bartoken ERC20 should be registered when bartoken is on the allowlist")
@@ -144,7 +133,7 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	}
 	input.BankKeeper.SetDenomMetaData(ctx, bazMetadata)
 
-	submitERC20Claim(3, "baztoken", "0x3333333333333333333333333333333333333333", "Baz Token", "BAZ", 6, false)
+	submitERC20Claim(3, "baztoken", "0x3333333333333333333333333333333333333333", "Baz Token", "BAZ", 6)
 	_, err = input.GravityKeeper.ClassifyDenom(ctx, "baztoken")
 	require.Error(t, err, "baztoken ERC20 should NOT be registered when baztoken is not on the allowlist")
 
@@ -162,7 +151,7 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	}
 	input.BankKeeper.SetDenomMetaData(ctx, quxMetadata)
 
-	submitERC20Claim(3, "quxtoken", "0x4444444444444444444444444444444444444444", "Qux Token", "QUX", 6, false)
+	submitERC20Claim(4, "quxtoken", "0x4444444444444444444444444444444444444444", "Qux Token", "QUX", 6)
 	_, err = input.GravityKeeper.ClassifyDenom(ctx, "quxtoken")
 	require.Error(t, err, "quxtoken ERC20 should NOT be registered when the allowlist is empty")
 }

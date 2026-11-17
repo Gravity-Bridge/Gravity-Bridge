@@ -1,12 +1,11 @@
 //! This is a test for invalid string based deposits, the goal is to torture test the implementation
 //! with every possible variant of invalid data and ensure that in all cases the community pool deposit
-//! works correctly. Sanitized deployments are no-ops; unsanitized invalid deployments stop the oracle.
+//! works correctly. Sanitized deployments are no-ops; unsanitized invalid deployments are observed but
+//! rejected at execution, in both cases the oracle keeps moving.
 
-use crate::get_fee;
 use crate::happy_path::test_erc20_deposit_panic;
 use crate::happy_path_v2::deploy_cosmos_representing_erc20_and_check_adoption;
 use crate::one_eth;
-use crate::unhalt_bridge::get_nonces;
 use crate::utils::create_default_test_config;
 use crate::utils::footoken_metadata;
 use crate::utils::get_event_nonce_safe;
@@ -22,7 +21,6 @@ use clarity::abi::AbiToken as Token;
 use clarity::Address as EthAddress;
 use clarity::Address;
 use cosmos_gravity::query::{get_attestations, get_erc20_to_denom};
-use cosmos_gravity::send::send_ethereum_claims;
 use deep_space::Contact;
 use ethereum_gravity::send_to_cosmos::SEND_TO_COSMOS_GAS_LIMIT;
 use gravity_proto::gravity::v1::claim_hash_components::Components;
@@ -138,61 +136,15 @@ pub async fn invalid_events(
     )
     .await;
 
-    let starting_nonces = get_nonces(&mut grpc_client, &keys, &contact.get_prefix()).await;
-    let starting_attestations = get_attestations(&mut grpc_client, Some(1000))
-        .await
-        .unwrap();
-    let mut rejected_contracts = Vec::new();
-    for test_value in get_unsanitized_erc20_test_values() {
-        let event = deploy_invalid_erc20(gravity_address, web30, keys.clone(), test_value).await;
-        rejected_contracts.push(event.erc20_address);
-        let result = send_ethereum_claims(
-            contact,
-            keys[0].orch_key,
-            vec![],
-            vec![],
-            vec![event],
-            vec![],
-            vec![],
-            get_fee(None),
-        )
-        .await;
-        let rejection = match result {
-            Err(error) => error.to_string(),
-            Ok(transaction) => {
-                assert_ne!(transaction.code(), 0, "Invalid deployment was admitted");
-                transaction.raw_log()
-            }
-        };
-        assert!(
-            rejection.contains("CosmosBridgeableTokens whitelist")
-                || rejection.contains("collides with an eth-originated gravity denom"),
-            "Unexpected invalid deployment rejection: {}",
-            rejection
-        );
-        assert_eq!(
-            get_nonces(&mut grpc_client, &keys, &contact.get_prefix()).await,
-            starting_nonces,
-            "Invalid deployment advanced a validator nonce"
-        );
-    }
-    let attestations = get_attestations(&mut grpc_client, Some(1000))
-        .await
-        .unwrap();
-    assert_eq!(
-        attestations, starting_attestations,
-        "Invalid deployments must not change the attestation store or observation state"
-    );
-    for contract in rejected_contracts {
-        let mapping = get_erc20_to_denom(&mut grpc_client, contract)
-            .await
-            .unwrap();
-        assert!(
-            !mapping.cosmos_originated,
-            "Invalid deployment created a Cosmos mapping"
-        );
-        assert_eq!(mapping.denom, format!("gravity{contract}"));
-    }
+    test_unsanitized_erc20_deployments(
+        web30,
+        contact,
+        &keys,
+        gravity_address,
+        erc20_address,
+        &mut grpc_client,
+    )
+    .await;
 
     info!("Successfully completed the invalid events test")
 }
@@ -262,6 +214,75 @@ async fn test_sanitized_erc20_deployments(
             .unwrap();
         assert!(!mapping.cosmos_originated, "No-op created a Cosmos mapping");
         assert_eq!(mapping.denom, expected_denom);
+    }
+}
+
+/// Well formed deployments that only fail chain-state validation (here a denom missing from the
+/// CosmosBridgeableTokens allowlist) are not sanitized by the orchestrator. Gravity.sol deployERC20 is
+/// permissionless, so the chain must accept votes for them and reject them at execution, otherwise
+/// anyone could halt the oracle.
+async fn test_unsanitized_erc20_deployments(
+    web30: &Web3,
+    contact: &Contact,
+    keys: &[ValidatorKeys],
+    gravity_address: EthAddress,
+    erc20_address: EthAddress,
+    grpc_client: &mut GravityQueryClient<Channel>,
+) {
+    info!("INVALID_EVENTS: unsanitized deployments are rejected at execution without halting the oracle");
+    for test_value in get_unsanitized_erc20_test_values() {
+        let expected_denom = String::from_utf8(test_value.cosmos_denom.clone()).unwrap();
+        let event = deploy_invalid_erc20(gravity_address, web30, keys.to_vec(), test_value).await;
+        assert_eq!(event.cosmos_denom, expected_denom);
+
+        // A later deposit only arrives if the oracle moved past the deployment
+        let user = get_user_key(None);
+        test_erc20_deposit_panic(
+            web30,
+            contact,
+            grpc_client,
+            user.cosmos_address,
+            gravity_address,
+            erc20_address,
+            one_eth(),
+            None,
+            None,
+        )
+        .await;
+
+        let attestations = get_attestations(grpc_client, Some(1000)).await.unwrap();
+        let matching: Vec<_> = attestations
+            .iter()
+            .filter_map(|attestation| {
+                match attestation.claim_components.as_ref()?.components.as_ref()? {
+                    Components::Erc20Deployed(claim) if claim.event_nonce == event.event_nonce => {
+                        Some((attestation, claim))
+                    }
+                    _ => None,
+                }
+            })
+            .collect();
+        assert_eq!(
+            matching.len(),
+            1,
+            "Expected one unsanitized deployment attestation"
+        );
+        let (attestation, claim) = matching[0];
+        assert!(
+            attestation.observed,
+            "Unsanitized deployment was not observed"
+        );
+        assert_eq!(attestation.votes.len(), keys.len() - 1);
+        assert_eq!(claim.cosmos_denom, expected_denom);
+        assert_eq!(claim.token_contract, event.erc20_address.to_string());
+        let mapping = get_erc20_to_denom(grpc_client, event.erc20_address)
+            .await
+            .unwrap();
+        assert!(
+            !mapping.cosmos_originated,
+            "Invalid deployment created a Cosmos mapping"
+        );
+        assert_eq!(mapping.denom, format!("gravity{}", event.erc20_address));
     }
 }
 
