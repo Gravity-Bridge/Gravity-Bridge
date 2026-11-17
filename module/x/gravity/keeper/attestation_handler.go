@@ -358,7 +358,7 @@ func (k Keeper) validateERC20DeployedClaim(ctx sdk.Context, claim types.MsgERC20
 		}
 	}
 
-	if decimals != uint32(claim.Decimals) {
+	if uint64(decimals) != claim.Decimals {
 		return errorsmod.Wrap(
 			types.ErrInvalid,
 			fmt.Sprintf("ERC20 decimals %d does not match denom decimals %d", claim.Decimals, decimals))

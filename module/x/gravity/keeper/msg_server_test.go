@@ -897,6 +897,7 @@ func TestERC20DeployedClaimProposedMappingValidation(t *testing.T) {
 		{"name mismatch", "does not match denom name"},
 		{"symbol mismatch", "does not match denom symbol"},
 		{"decimals mismatch", "does not match denom decimals"},
+		{"decimals overflow", "does not match denom decimals"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			input, ctx := SetupFiveValChain(t)
@@ -939,6 +940,8 @@ func TestERC20DeployedClaimProposedMappingValidation(t *testing.T) {
 				claim.Symbol += "different"
 			case "decimals mismatch":
 				claim.Decimals = 1
+			case "decimals overflow":
+				claim.Decimals = 1 << 32
 			}
 
 			require.NoError(t, claim.ValidateBasic())
