@@ -39,10 +39,6 @@ func TestCosmosOriginated(t *testing.T) {
 // execution without stopping the oracle (Gravity.sol deployERC20 is permissionless).
 func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	input, ctx := keeper.SetupFiveValChain(t)
-	defer func() {
-		ctx.Logger().Info("Asserting invariants at test end")
-		input.AssertInvariants()
-	}()
 	msgServer := keeper.NewMsgServerImpl(input.GravityKeeper)
 
 	// denom metadata for two test tokens
@@ -70,6 +66,14 @@ func TestERC20DeployedClaimAllowlist(t *testing.T) {
 	}
 	input.BankKeeper.SetDenomMetaData(ctx, fooMetadata)
 	input.BankKeeper.SetDenomMetaData(ctx, barMetadata)
+	defer func() {
+		// The allowlist entries are deleted below directly through the keeper, bypassing the governance
+		// guard that keeps them while a mapping exists, so restore them before checking invariants.
+		input.GravityKeeper.SetCosmosBridgeableToken(ctx, fooMetadata)
+		input.GravityKeeper.SetCosmosBridgeableToken(ctx, barMetadata)
+		ctx.Logger().Info("Asserting invariants at test end")
+		input.AssertInvariants()
+	}()
 
 	// Every deployment is voted on and observed so the oracle keeps moving; whether a mapping is
 	// created is decided by the attestation handler and checked by the caller.

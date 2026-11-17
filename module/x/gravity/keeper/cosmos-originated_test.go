@@ -95,6 +95,7 @@ func TestClassifyRoundTrip(t *testing.T) {
 	// Cosmos-originated: a registered denom<->ERC20 mapping
 	cosmosERC20, err := types.NewEthAddress("0x429881672B9AE42b8EbA0E26cD9C73711b891Ca5")
 	require.NoError(t, err)
+	allowlistDenom(ctx, input, "footoken")
 	require.NoError(t, gk.setCosmosOriginatedMapping(ctx, "footoken", *cosmosERC20))
 
 	// Eth-originated (not remapped)

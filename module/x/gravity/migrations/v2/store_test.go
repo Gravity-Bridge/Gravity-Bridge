@@ -17,6 +17,7 @@ import (
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	"github.com/cosmos/cosmos-sdk/testutil"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	gethcommon "github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,6 +35,21 @@ func oldGetDenomToERC20Key(denom string) string {
 // ERC20ToDenomKey HAS changed. Currently: ERC20ToDenomKey + string(erc20.GetAddress().Bytes())
 func oldGetERC20ToDenomKey(erc20 string) string {
 	return v1.ERC20ToDenomKey + erc20
+}
+
+// approveDenom adds the matching bank metadata and CosmosBridgeableTokens entry that every
+// cosmos-originated mapping requires.
+func approveDenom(input keeper.TestInput) {
+	//nolint: exhaustruct
+	meta := banktypes.Metadata{
+		DenomUnits: []*banktypes.DenomUnit{{Denom: denom, Exponent: 0}},
+		Base:       denom,
+		Display:    denom,
+		Name:       denom,
+		Symbol:     "GRAV",
+	}
+	input.BankKeeper.SetDenomMetaData(input.Context, meta)
+	input.GravityKeeper.SetCosmosBridgeableToken(input.Context, meta)
 }
 
 func oldEthAddressByValidatorKey(validator sdk.ValAddress) string {
@@ -71,6 +87,7 @@ func TestMigrateCosmosOriginatedDenomToERC20(t *testing.T) {
 	input.Context.KVStore(input.GravityStoreKey).Set([]byte(oldGetDenomToERC20Key(denom)), []byte(tokenContract))
 	input.Context.KVStore(input.GravityStoreKey).Set([]byte(oldGetERC20ToDenomKey(tokenContract)), []byte(denom))
 
+	approveDenom(input)
 	err := v2.MigrateStore(input.Context, input.GravityStoreKey, input.Marshaler)
 	assert.NoError(t, err)
 
@@ -92,6 +109,7 @@ func TestMigrateCosmosOriginatedERC20ToDenom(t *testing.T) {
 	input.Context.KVStore(input.GravityStoreKey).Set([]byte(oldGetERC20ToDenomKey(tokenContract)), []byte(denom))
 	input.Context.KVStore(input.GravityStoreKey).Set([]byte(oldGetDenomToERC20Key(denom)), []byte(tokenContract))
 
+	approveDenom(input)
 	err := v2.MigrateStore(input.Context, input.GravityStoreKey, input.Marshaler)
 	assert.NoError(t, err)
 

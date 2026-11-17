@@ -997,6 +997,7 @@ func TestQueryERC20ToDenom(t *testing.T) {
 	sdkCtx := input.Context
 	ctx := input.Context
 	k := input.GravityKeeper
+	allowlistDenom(sdkCtx, input, denom)
 	err = input.GravityKeeper.setCosmosOriginatedMapping(sdkCtx, denom, *erc20)
 	require.NoError(t, err)
 
@@ -1023,6 +1024,7 @@ func TestQueryDenomToERC20(t *testing.T) {
 	sdkCtx := input.Context
 	ctx := input.Context
 	k := input.GravityKeeper
+	allowlistDenom(sdkCtx, input, denom)
 	err = input.GravityKeeper.setCosmosOriginatedMapping(sdkCtx, denom, *erc20)
 	require.NoError(t, err)
 

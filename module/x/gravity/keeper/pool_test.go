@@ -485,6 +485,7 @@ func TestRemoveFromOutgoingPoolAndRefundCosmosOriginated(t *testing.T) {
 	require.NoError(t, err)
 
 	// add it to the ERC20 registry
+	allowlistDenom(ctx, input, myTokenDenom)
 	require.NoError(t, input.GravityKeeper.setCosmosOriginatedMapping(ctx, myTokenDenom, *tokenAddr))
 
 	origin, err := input.GravityKeeper.ClassifyDenom(ctx, myTokenDenom)

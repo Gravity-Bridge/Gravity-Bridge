@@ -682,6 +682,8 @@ func CheckPendingIbcAutoForwards(ctx sdk.Context, k Keeper) error {
 //   - No cosmos-originated ERC20 is also in the remapped eth-originated set (3)
 //   - The denom->ERC20 and ERC20->denom directions are mutually consistent (bidirectional)
 //   - No duplicate denoms or ERC20 addresses appear in the cosmos-originated index
+//   - Every cosmos-originated denom has a CosmosBridgeableTokens entry matching its bank metadata,
+//     otherwise its ERC20 representation can no longer be serviced
 //
 // Note: IBC denoms are intentionally NOT rejected here. Bridging an IBC-originated asset
 // (e.g. an IBC'd ATOM) to Ethereum registers its ibc/... denom as cosmos-originated, which is a
@@ -717,6 +719,10 @@ func ValidateCrossListIntegrity(ctx sdk.Context, k Keeper) error {
 			errs = append(errs, fmt.Sprintf(
 				"cosmos-originated mapping denom=%q erc20=%s is not bidirectionally consistent (reverse denom=%q)",
 				denom, hexAddr, reverseDenom))
+		}
+
+		if _, err := k.assertMetadataWhitelisted(ctx, denom); err != nil {
+			errs = append(errs, fmt.Sprintf("cosmos-originated mapping denom=%q erc20=%s: %v", denom, hexAddr, err))
 		}
 
 		return false // continue iterating

@@ -262,6 +262,33 @@ func TestInitGenesis_BadErc20ToDenom(t *testing.T) {
 	})
 }
 
+// TestInitGenesis_MappingRequiresAllowlistEntry verifies that genesis import rejects a cosmos-originated
+// mapping whose denom is missing from the imported CosmosBridgeableTokens allowlist.
+func TestInitGenesis_MappingRequiresAllowlistEntry(t *testing.T) {
+	newState := func() types.GenesisState {
+		//nolint: exhaustruct
+		state := types.GenesisState{Params: types.DefaultParams()}
+		state.Erc20ToDenoms = []types.ERC20ToDenom{
+			{Erc20: "0xb462864E395d88d6bc7C5dd5F3F5eb4cc2599255", Denom: "uatom"},
+		}
+		return state
+	}
+
+	input := CreateTestEnv(t)
+	state := newState()
+	state.CosmosBridgeableTokens = []banktypes.Metadata{minMeta("uatom")}
+	require.NotPanics(t, func() { InitGenesis(input.Context, input.GravityKeeper, state) })
+
+	input = CreateTestEnv(t)
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		InitGenesis(input.Context, input.GravityKeeper, newState())
+	}()
+	require.NotNil(t, recovered, "genesis with an unapproved cosmos-originated mapping must not import")
+	require.Contains(t, fmt.Sprint(recovered), "not in the CosmosBridgeableTokens whitelist")
+}
+
 func TestInitGenesis_BadValsetRewardDenom(t *testing.T) {
 	input := CreateTestEnv(t)
 	ctx := input.Context

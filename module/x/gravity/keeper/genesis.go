@@ -206,6 +206,10 @@ func InitGenesis(ctx sdk.Context, k Keeper, data types.GenesisState) {
 	if err := k.assertCosmosBridgeableTokensConsistent(ctx); err != nil {
 		panic(errorsmod.Wrap(err, "CosmosBridgeableTokens post-genesis consistency check failed"))
 	}
+	// The mappings and allowlist are imported independently, so check them against each other
+	if err := ValidateCrossListIntegrity(ctx, k); err != nil {
+		panic(errorsmod.Wrap(err, "cosmos-originated mappings inconsistent with CosmosBridgeableTokens in genesis state"))
+	}
 
 	// now that we have the denom-erc20 mapping we need to validate
 	// that the valset reward is possible and cosmos originated remove
