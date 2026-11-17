@@ -149,15 +149,16 @@ func TestHandleBatchSendToEth_BadDenom(t *testing.T) {
 		Orchestrator:   OrchAddrs[0].String(),
 	}
 
-	//nolint: exhaustruct
-	err := attHandler.Handle(ctx, types.Attestation{
-		Observed: false,
-		Votes:    []string{},
-		Height:   uint64(ctx.BlockHeight()),
-	}, &claim)
-	// Vouchers cannot be burned for an unclassifiable token, so the batch is left for governance.
-	require.NoError(t, err)
-	requireBridgePaused(t, ctx, input.GravityKeeper)
+	// Ethereum already paid the batch out and it cannot be burned or cleared correctly. Pausing would
+	// leave it to time out back into the pool, so the chain must halt instead.
+	require.Panics(t, func() {
+		//nolint: exhaustruct
+		_ = attHandler.Handle(ctx, types.Attestation{
+			Observed: false,
+			Votes:    []string{},
+			Height:   uint64(ctx.BlockHeight()),
+		}, &claim)
+	})
 }
 
 func TestHandleErc20Deployed_BadDenom(t *testing.T) {
