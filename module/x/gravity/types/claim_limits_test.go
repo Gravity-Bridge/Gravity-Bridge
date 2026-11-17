@@ -154,3 +154,22 @@ func TestValidateClaimFieldLengths_ValsetUpdated_BadHexRewardToken(t *testing.T)
 	}
 	require.ErrorIs(t, ValidateClaimFieldLengths(&claim), ErrInvalidClaim)
 }
+
+func TestValidateClaimFieldLengths_ValsetUpdated_MemberCount(t *testing.T) {
+	member := BridgeValidator{Power: 1, EthereumAddress: NonemptyEthAddress()}
+	//nolint: exhaustruct
+	claim := MsgValsetUpdatedClaim{
+		EventNonce:   1,
+		ValsetNonce:  1,
+		RewardToken:  NonemptyEthAddress(),
+		Orchestrator: NonemptySdkAccAddress().String(),
+		Members:      make([]BridgeValidator, MaxValsetMembers),
+	}
+	for i := range claim.Members {
+		claim.Members[i] = member
+	}
+	require.NoError(t, ValidateClaimFieldLengths(&claim))
+
+	claim.Members = append(claim.Members, member)
+	require.ErrorIs(t, ValidateClaimFieldLengths(&claim), ErrInvalidClaim)
+}
