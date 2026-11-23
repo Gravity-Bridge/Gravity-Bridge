@@ -1,8 +1,10 @@
 use crate::args::OrchestratorOpts;
 use crate::config::config_exists;
 use crate::config::load_keys;
+use crate::config::load_secret_from_file;
 use crate::utils::print_relaying_explanation;
 use clarity::constants::zero_address;
+use clarity::PrivateKey as EthPrivateKey;
 use cosmos_gravity::query::get_gravity_params;
 use deep_space::{CosmosPrivateKey, PrivateKey};
 use gravity_utils::connection_prep::{
@@ -33,6 +35,12 @@ pub async fn orchestrator(
 
     let cosmos_key = if let Some(k) = cosmos_key {
         k
+    } else if let Some(ref path) = args.cosmos_phrase_file {
+        let phrase = load_secret_from_file(path);
+        CosmosPrivateKey::from_phrase(&phrase, "").unwrap_or_else(|e| {
+            error!("Invalid Cosmos mnemonic in {}: {:?}", path.display(), e);
+            exit(1);
+        })
     } else {
         let mut k = None;
         if config_exists(home_dir) {
@@ -44,7 +52,7 @@ pub async fn orchestrator(
         if k.is_none() {
             error!("You must specify an Orchestrator key phrase!");
             error!("To set an already registered key use 'gbt keys set-orchestrator-key --phrase \"your phrase\"`");
-            error!("To run from the command line, with no key storage use 'gbt orchestrator --cosmos-phrase \"your phrase\"' ");
+            error!("To load from a credential file use 'gbt orchestrator --cosmos-phrase-file /path/to/file'");
             error!("If you have not already generated a key 'gbt keys register-orchestrator-address' will generate one for you");
             exit(1);
         }
@@ -52,6 +60,16 @@ pub async fn orchestrator(
     };
     let ethereum_key = if let Some(k) = ethereum_key {
         k
+    } else if let Some(ref path) = args.ethereum_key_file {
+        let raw = load_secret_from_file(path);
+        raw.parse::<EthPrivateKey>().unwrap_or_else(|e| {
+            error!(
+                "Invalid Ethereum private key in {}: {:?}",
+                path.display(),
+                e
+            );
+            exit(1);
+        })
     } else {
         let mut k = None;
         if config_exists(home_dir) {
@@ -63,7 +81,7 @@ pub async fn orchestrator(
         if k.is_none() {
             error!("You must specify an Ethereum key!");
             error!("To set an already registered key use 'gbt keys set-ethereum-key -key \"eth private key\"`");
-            error!("To run from the command line, with no key storage use 'gbt orchestrator --ethereum-key your key' ");
+            error!("To load from a credential file use 'gbt orchestrator --ethereum-key-file /path/to/file'");
             error!("If you have not already generated a key 'gbt keys register-orchestrator-address' will generate one for you");
             exit(1);
         }

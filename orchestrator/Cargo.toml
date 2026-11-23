@@ -13,3 +13,9 @@ prost = "0.13"
 prost-types = "0.13"
 tonic = "0.12"
 sha2 = "0.10"
+
+[profile.release]
+lto = "thin"
+strip = true
+panic = "abort"
+overflow-checks = true

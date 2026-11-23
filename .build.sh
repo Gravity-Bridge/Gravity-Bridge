@@ -25,7 +25,7 @@ git config --global --add safe.directory /sources
 # - BASEDIR
 # - OUTDIR
 
-export LEDGER_ENABLED=true
+export LEDGER_ENABLED="${LEDGER_ENABLED:-false}"
 # Build for each os-architecture pair
 for platform in ${TARGET_PLATFORMS} ; do
     # This function sets GOOS, GOARCH, and OS_FILE_EXT environment variables
@@ -38,15 +38,16 @@ for platform in ${TARGET_PLATFORMS} ; do
     if  [[ $platform == linux* ]] ;
     then
         export GOFLAGS='-buildmode=pie'
+        export CGO_CFLAGS="-O2 -fstack-protector-strong"
         export CGO_CPPFLAGS="-D_FORTIFY_SOURCE=2"
-        export CGO_LDFLAGS="-Wl,-z,relro,-z,now"
+        export CGO_LDFLAGS="-Wl,-z,relro,-z,now,-z,noexecstack"
     fi
 
     make clean
     echo Building for $(go env GOOS)/$(go env GOARCH) >&2
     GOROOT_FINAL="$(go env GOROOT)" \
     make build \
-        LDFLAGS=-buildid=${VERSION} \
+        LDFLAGS="-buildid=${VERSION} -s -w" \
         VERSION=${VERSION} \
         COMMIT=${COMMIT} \
         LEDGER_ENABLED=${LEDGER_ENABLED}
