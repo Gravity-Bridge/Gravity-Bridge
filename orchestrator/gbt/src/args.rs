@@ -50,10 +50,18 @@ pub struct OrchestratorOpts {
     /// Cosmos mnemonic phrase containing the tokens you would like to send
     #[clap(short, long, parse(try_from_str))]
     pub cosmos_phrase: Option<CosmosPrivateKey>,
+    /// Path to a file containing the Cosmos mnemonic phrase (preferred over --cosmos-phrase,
+    /// e.g. via systemd LoadCredential)
+    #[clap(long, parse(from_os_str))]
+    pub cosmos_phrase_file: Option<PathBuf>,
     /// An Ethereum private key containing ETH to pay for fees, this will also hold the relayers earnings
     /// in the near future it will be possible to disable the Orchestrators integrated relayer
     #[clap(short, long, parse(try_from_str))]
     pub ethereum_key: Option<EthPrivateKey>,
+    /// Path to a file containing the Ethereum private key (preferred over --ethereum-key,
+    /// e.g. via systemd LoadCredential)
+    #[clap(long, parse(from_os_str))]
+    pub ethereum_key_file: Option<PathBuf>,
     /// (Optional) The Cosmos gRPC server that will be used
     #[clap(long, default_value = "http://localhost:9090")]
     pub cosmos_grpc: String,
@@ -77,11 +85,17 @@ pub struct RelayerOpts {
     /// This overrides the key set in the config, which will be used if no key is provided here
     #[clap(short, long, parse(try_from_str))]
     pub ethereum_key: Option<EthPrivateKey>,
+    /// Path to a file containing the Ethereum private key (preferred over --ethereum-key)
+    #[clap(long, parse(from_os_str))]
+    pub ethereum_key_file: Option<PathBuf>,
     /// Cosmos mnemonic phrase containing tokens used to pay fees on Cosmos for requesting batches
     /// This overrides the key set in the config, which will be used if no key is provided here.
     /// If no key is provided and no key is set in the config, this relayer will not request batches
     #[clap(long, parse(try_from_str))]
     pub cosmos_phrase: Option<CosmosPrivateKey>,
+    /// Path to a file containing the Cosmos mnemonic phrase (preferred over --cosmos-phrase)
+    #[clap(long, parse(from_os_str))]
+    pub cosmos_phrase_file: Option<PathBuf>,
     /// (Optional) The Cosmos Denom and amount to pay Cosmos chain fees. If not set this relayer will not automatically
     /// request batches
     #[clap(short, long, parse(try_from_str))]

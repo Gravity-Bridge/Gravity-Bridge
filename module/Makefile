@@ -10,9 +10,10 @@ BUILDDIR ?= $(CURDIR)/build
 LEDGER_ENABLED ?= true
 
 # enable binary security features
-export GOFLAGS='-buildmode=pie'
-export CGO_CPPFLAGS="-D_FORTIFY_SOURCE=2"
-export CGO_LDFLAGS="-Wl,-z,relro,-z,now"
+export GOFLAGS=-buildmode=pie
+export CGO_CFLAGS=-O2 -fstack-protector-strong
+export CGO_CPPFLAGS=-D_FORTIFY_SOURCE=2
+export CGO_LDFLAGS=-Wl,-z,relro,-z,now,-z,noexecstack
 
 build_tags = netgo
 ifeq ($(LEDGER_ENABLED),true)
@@ -55,9 +56,13 @@ ldflags = -X github.com/cosmos/cosmos-sdk/version.Name=gravity \
 	-X github.com/cosmos/cosmos-sdk/version.Version=$(VERSION) \
 	-X github.com/cosmos/cosmos-sdk/version.Commit=$(COMMIT) \
 	-X "github.com/cosmos/cosmos-sdk/version.BuildTags=$(build_tags_comma_sep)" \
-	-X "github.com/cometbft/cometbft/version.TMCoreSemVer=$(TMVERSION)"
+	-X "github.com/cometbft/cometbft/version.TMCoreSemVer=$(TMVERSION)" \
+	$(LDFLAGS)
 
-BUILD_FLAGS := -tags "$(build_tags)" -ldflags '$(ldflags)' -gcflags="all=-N -l"
+BUILD_FLAGS := -trimpath -tags "$(build_tags)" -ldflags '$(ldflags)'
+ifeq ($(DEBUG),true)
+  BUILD_FLAGS += -gcflags="all=-N -l"
+endif
 
 all: install
 

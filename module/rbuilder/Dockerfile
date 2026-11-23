@@ -1,4 +1,4 @@
-FROM golang:1.24
+FROM golang:1.24.4-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get --no-install-recommends -y install \
@@ -19,7 +19,7 @@ ENV APP ${APP:-app}
 ENV DEBUG ${DEBUG}
 ENV VERSION unknown
 ENV COMMIT unknown
-ENV LEDGER_ENABLE true
+ENV LEDGER_ENABLED false
 ENV TARGET_PLATFORMS ${TARGET_PLATFORMS:-linux/amd64}
 ENV BUILD_SCRIPT ${BUILD_SCRIPT:-/sources/.build.sh}
 

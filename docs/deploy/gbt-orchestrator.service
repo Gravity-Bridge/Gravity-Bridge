@@ -1,0 +1,53 @@
+[Unit]
+Description=Gravity Bridge Orchestrator (gbt)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gbt
+Group=gbt
+# Load keys via systemd credentials instead of CLI flags (/proc/pid/cmdline) or world-readable files.
+# Store /etc/gbt/eth.key and /etc/gbt/cosmos.phrase owned by root:root with mode 0400.
+LoadCredential=eth_key:/etc/gbt/eth.key
+LoadCredential=cosmos_phrase:/etc/gbt/cosmos.phrase
+ExecStart=/usr/local/bin/gbt --home /var/lib/gbt orchestrator \
+  --cosmos-grpc http://127.0.0.1:9090 \
+  --ethereum-rpc http://127.0.0.1:8545 \
+  --fees 0ugraviton \
+  --ethereum-key-file %d/eth_key \
+  --cosmos-phrase-file %d/cosmos_phrase
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=65536
+
+# Filesystem & privilege hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/gbt
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+# Memory & syscall hardening
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources @mount @reboot @swap @obsolete @debug
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
