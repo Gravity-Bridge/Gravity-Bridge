@@ -153,11 +153,11 @@ func TestHandleBatchSendToEth_BadDenom(t *testing.T) {
 	// leave it to time out back into the pool, so the chain must halt instead.
 	require.Panics(t, func() {
 		//nolint: exhaustruct
-		_ = attHandler.Handle(ctx, types.Attestation{
+		require.NoError(t, attHandler.Handle(ctx, types.Attestation{
 			Observed: false,
 			Votes:    []string{},
 			Height:   uint64(ctx.BlockHeight()),
-		}, &claim)
+		}, &claim))
 	})
 }
 

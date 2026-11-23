@@ -282,7 +282,7 @@ async fn print_sends_to_cosmos(grpc_client: &GravityQueryClient<Channel>, print_
     for (i, attestation) in attestations.into_iter().enumerate() {
         let claim = attestation.clone().claim.unwrap();
         if print_others && claim.type_url != "/gravity.v1.MsgSendToCosmosClaim" {
-            info!("attestation {}: {:?}", i, &attestation);
+            info!("attestation {}: {:?}", i, attestation);
             continue;
         }
         let mut buf = BytesMut::with_capacity(claim.value.len());
@@ -294,7 +294,7 @@ async fn print_sends_to_cosmos(grpc_client: &GravityQueryClient<Channel>, print_
 
         info!(
             "attestation {}: votes {:?}\n decoded{:?}",
-            i, &attestation.votes, decoded
+            i, attestation.votes, decoded
         );
     }
 }

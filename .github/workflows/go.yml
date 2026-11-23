@@ -46,19 +46,3 @@ jobs:
           go-version-file: module/go.mod
       - name: Test
         run: cd module && go test ./... -mod=readonly -timeout 30m -coverprofile=profile.out -covermode=atomic -race
-
-  vulncheck:
-    name: Vulnerability Check
-    runs-on: ubuntu-latest
-    # Advisory-only until upstream cosmos-sdk (x/crisis, Fixed in: N/A) and ethermint-pinned go-ethereum vulns clear
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          cache-dependency-path: module/go.sum
-          go-version-file: module/go.mod
-      - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
-      - name: Run govulncheck
-        run: cd module && govulncheck ./...

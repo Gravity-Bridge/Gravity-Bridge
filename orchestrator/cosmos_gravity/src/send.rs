@@ -263,7 +263,7 @@ pub async fn send_ethereum_claims(
         .for_each(drop); // Exhaust the iterator so that `unordered_msgs` is populated from .map()
 
     let mut keys = Vec::new();
-    for (key, _) in unordered_msgs.iter() {
+    for key in unordered_msgs.keys() {
         keys.push(*key);
     }
     // sorts ascending by default

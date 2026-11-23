@@ -61,9 +61,6 @@ allow_proc_macro = true
 [pkg.zeroize_derive]
 allow_proc_macro = true
 
-[pkg.ptr_meta_derive]
-allow_proc_macro = true
-
 [pkg.derive_more]
 allow_proc_macro = true
 
@@ -83,9 +80,6 @@ allow_proc_macro = true
 allow_proc_macro = true
 
 [pkg.tokio-macros]
-allow_proc_macro = true
-
-[pkg.bytecheck_derive]
 allow_proc_macro = true
 
 [pkg.thiserror-impl]
@@ -122,9 +116,6 @@ allow_proc_macro = true
 allow_unsafe = true
 
 [pkg.proc-macro-error-attr]
-allow_proc_macro = true
-
-[pkg.rkyv_derive]
 allow_proc_macro = true
 
 [pkg.borsh-derive]
@@ -416,9 +407,6 @@ from.build.allow_apis = [
     "fs",
     "process",
 ]
-
-[pkg.ahash]
-allow_unsafe = true
 
 [pkg.rustix]
 allow_unsafe = true
@@ -719,7 +707,6 @@ allow_unsafe = true
 [pkg.actix-server]
 allow_unsafe = true
 allow_apis = [
-    "fs",
     "net",
 ]
 
@@ -849,9 +836,13 @@ build.allow_build_instructions = [
     "cargo:conf=*",
     "cargo:include=*",
     "cargo:libcrypto=*",
+    "cargo:libcrypto_path=*",
+    "cargo:libdir=*",
+    "cargo:link_kind=*",
     "cargo:root=*",
     "cargo:rustc-link-lib=static=*",
     "cargo:rustc-link-search=native=*",
+    "cargo:system_libs=*",
 ]
 allow_unsafe = true
 
@@ -918,3 +909,18 @@ allow_apis = [
 allow_apis = [
     "net",
 ]
+
+[pkg.const-oid]
+allow_unsafe = true
+
+[pkg.chacha20]
+allow_unsafe = true
+
+[pkg.base64]
+allow_unsafe = true
+
+[pkg.hybrid-array]
+allow_unsafe = true
+
+[pkg.url]
+allow_unsafe = true

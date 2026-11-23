@@ -874,12 +874,15 @@ func TestHistoricalIBCMetadataProposalDecodes(t *testing.T) {
 	// the list queries used by gbt and the REST gateway iterate over every stored proposal
 	require.NoError(t, input.GovKeeper.Proposals.Set(input.Context, proposal.Id, proposal))
 	queryServer := govkeeper.NewQueryServer(&input.GovKeeper)
+	//nolint: exhaustruct
 	listed, err := queryServer.Proposals(input.Context, &govv1.QueryProposalsRequest{})
 	require.NoError(t, err)
 	require.Len(t, listed.Proposals, 1)
+	//nolint: exhaustruct
 	votingPeriod, err := queryServer.Proposals(input.Context, &govv1.QueryProposalsRequest{ProposalStatus: govv1.StatusVotingPeriod})
 	require.NoError(t, err)
 	require.Empty(t, votingPeriod.Proposals)
+	//nolint: exhaustruct
 	legacyListed, err := govkeeper.NewLegacyQueryServer(&input.GovKeeper).Proposals(input.Context, &govv1beta1.QueryProposalsRequest{})
 	require.NoError(t, err)
 	require.Len(t, legacyListed.Proposals, 1)
