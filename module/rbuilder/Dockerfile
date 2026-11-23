@@ -1,4 +1,4 @@
-FROM golang:1.24.4-bookworm
+FROM golang:1.26.11-bookworm
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get --no-install-recommends -y install \
