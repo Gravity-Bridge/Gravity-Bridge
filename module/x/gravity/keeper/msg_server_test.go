@@ -595,9 +595,11 @@ func TestConfirmBatchMetadataMissingRejected(t *testing.T) {
 func TestOracleClaimsRejectStateFailures(t *testing.T) {
 	const deposit = "deposit"
 	const healthy = "healthy"
+	const drift = "drift"
+	const unapproved = "unapproved"
 	const brokenMapping = "broken mapping"
 	for _, kind := range []string{deposit, "batch"} {
-		for _, state := range []string{healthy, "drift", "missing metadata", "unapproved", brokenMapping} {
+		for _, state := range []string{healthy, drift, "missing metadata", unapproved, brokenMapping} {
 			t.Run(kind+"/"+state, func(t *testing.T) {
 				input, ctx := SetupFiveValChain(t)
 				keeper := input.GravityKeeper
@@ -610,12 +612,12 @@ func TestOracleClaimsRejectStateFailures(t *testing.T) {
 				keeper.SetCosmosBridgeableToken(ctx, metadata)
 				require.NoError(t, input.BankKeeper.MintCoins(ctx, types.ModuleName, sdk.NewCoins(sdk.NewInt64Coin(metadata.Base, 1000))))
 				switch state {
-				case "drift":
+				case drift:
 					metadata.Name = driftedMetaName
 					input.BankKeeper.SetDenomMetaData(ctx, metadata)
 				case "missing metadata":
 					deleteBankMetadata(ctx, input.BankStoreKey, metadata.Base)
-				case "unapproved":
+				case unapproved:
 					keeper.DeleteCosmosBridgeableToken(ctx, metadata.Base)
 				case brokenMapping:
 					ctx.KVStore(keeper.storeKey).Delete(types.GetDenomToERC20Key(metadata.Base))

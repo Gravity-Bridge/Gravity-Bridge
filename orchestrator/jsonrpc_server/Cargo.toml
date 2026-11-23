@@ -10,8 +10,6 @@ path = "src/lib.rs"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-num256 = {workspace = true}
-
 log = "0.4"
 actix-web = {version = "4.9", default-features = false, features = ["macros", "compress-brotli", "compress-gzip", "compress-zstd", "http2", "rustls-0_23"]}
 actix-cors = "0.6"

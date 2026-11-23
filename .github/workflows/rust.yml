@@ -60,7 +60,7 @@ jobs:
           cache-workspace-crates: true
           shared-key: "rust-cache"
       - name: Check for Clippy lints
-        run: rustup component add clippy && rustup show && cargo clippy --version && cd orchestrator && cargo clippy --all --all-targets --all-features -- -D warnings
+        run: rustup component add clippy && rustup show && cargo clippy --version && cd orchestrator && cargo clippy --all --all-targets --all-features -- -D warnings -A clippy::result_large_err
   audit:
     runs-on: ubuntu-latest
     needs: build

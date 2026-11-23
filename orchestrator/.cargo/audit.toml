@@ -1,0 +1,21 @@
+# Advisories pinned behind major-version upstream transitive dependencies that
+# cannot be resolved via semver-compatible Cargo.lock updates. All semver-
+# compatible advisories (actix-http, actix-web, openssl, rustls 0.23,
+# rustls-webpki 0.103, url, zstd*) are patched in Cargo.lock.
+[advisories]
+ignore = [
+    # crypto-bigint 0.5.5 (fixed >=0.7.6): transitive via elliptic-curve 0.13.8 (k256/clarity/deep_space)
+    "RUSTSEC-2026-0387",
+    # h2 0.3.27 (fixed >=0.4.16): transitive via awc 3.7.0 (web30) and tonic 0.10 / reqwest 0.11 (test_runner)
+    "RUSTSEC-2026-0258",
+    # rustls 0.21.12 (fixed >=0.23.46): test_runner-only via ibc-relayer 0.26.4 / tendermint-rpc 0.34.1;
+    # production gbt/jsonrpc_server uses patched rustls 0.23.46
+    "RUSTSEC-2026-0346",
+    "RUSTSEC-2026-0349",
+    # rustls-webpki 0.101.7 (fixed >=0.103.16): test_runner-only via rustls 0.21.12;
+    # production uses patched rustls-webpki 0.103.17
+    "RUSTSEC-2026-0098",
+    "RUSTSEC-2026-0099",
+    "RUSTSEC-2026-0104",
+    "RUSTSEC-2026-0382",
+]
