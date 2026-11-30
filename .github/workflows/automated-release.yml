@@ -49,6 +49,7 @@ jobs:
           cd module
           LEDGER_ENABLED=true make build-reproducible
           cp artifacts/*linux-amd64 ../release-assets/gravity-linux-amd64-ledger
+          docker image prune -af
 
       - name: Build Gravity.sol
         run: |
@@ -64,6 +65,7 @@ jobs:
           cargo clean
           cross build --target x86_64-unknown-linux-musl --release
           cp target/x86_64-unknown-linux-musl/release/gbt ../release-assets/gbt
+          docker image prune -af
 
       - name: Build GBT ARM64
         run: |
@@ -71,6 +73,7 @@ jobs:
           cargo clean
           cross build --target aarch64-unknown-linux-musl --release
           cp target/aarch64-unknown-linux-musl/release/gbt ../release-assets/gbt-arm
+          docker image prune -af
 
       - name: Build GBT Windows
         run: |
