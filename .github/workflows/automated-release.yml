@@ -75,13 +75,6 @@ jobs:
           cp target/aarch64-unknown-linux-musl/release/gbt ../release-assets/gbt-arm
           docker image prune -af
 
-      - name: Build GBT Windows
-        run: |
-          cd orchestrator
-          cargo clean
-          cross build --target x86_64-pc-windows-gnu --release
-          cp target/x86_64-pc-windows-gnu/release/gbt.exe ../release-assets/gbt.exe
-
       - name: Generate SHA256SUMS for all release artifacts
         run: |
           cd release-assets
@@ -97,7 +90,6 @@ jobs:
             release-assets/gravity-linux-amd64-ledger
             release-assets/gbt
             release-assets/gbt-arm
-            release-assets/gbt.exe
             release-assets/Gravity.json
             release-assets/SHA256SUMS
 
