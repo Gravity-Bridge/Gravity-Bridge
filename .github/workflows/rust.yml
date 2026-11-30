@@ -90,7 +90,7 @@ jobs:
       - name: Install bubblewrap
         run: sudo apt-get update ; sudo apt-get install bubblewrap -y
       - name: Run Cargo ACL
-        run: cargo install cargo-acl --locked && cd orchestrator && cargo acl -n --fail-on-warnings
+        run: cargo install cargo-acl --version 0.8.0 --locked && cd orchestrator && cargo acl -n --fail-on-warnings
   cross-compile-arm64:
     runs-on: ubuntu-latest
     needs: build

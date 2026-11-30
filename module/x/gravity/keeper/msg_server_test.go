@@ -30,7 +30,10 @@ type testInitStruct struct {
 	ethAddress string
 }
 
-const driftedMetaName = "Drifted Name"
+const (
+	driftedMetaName = "Drifted Name"
+	unapproved      = "unapproved"
+)
 
 func TestConfirmHandlerCommon(t *testing.T) {
 	input, ctx := SetupFiveValChain(t)
@@ -596,7 +599,6 @@ func TestOracleClaimsRejectStateFailures(t *testing.T) {
 	const deposit = "deposit"
 	const healthy = "healthy"
 	const drift = "drift"
-	const unapproved = "unapproved"
 	const brokenMapping = "broken mapping"
 	for _, kind := range []string{deposit, "batch"} {
 		for _, state := range []string{healthy, drift, "missing metadata", unapproved, brokenMapping} {
@@ -889,7 +891,7 @@ func TestERC20DeployedClaimProposedMappingValidation(t *testing.T) {
 		wantError string
 	}{
 		{"approved", ""},
-		{"unapproved", "CosmosBridgeableTokens whitelist"},
+		{unapproved, "CosmosBridgeableTokens whitelist"},
 		{"gravity denom", "collides with an eth-originated gravity denom"},
 		{"gravity2 denom", "collides with an eth-originated gravity2 denom"},
 		{"embedded address", "contains an embedded Ethereum address"},
@@ -917,7 +919,7 @@ func TestERC20DeployedClaimProposedMappingValidation(t *testing.T) {
 			}
 
 			switch test.name {
-			case "unapproved":
+			case unapproved:
 				keeper.DeleteCosmosBridgeableToken(ctx, metadata.Base)
 			case "gravity denom":
 				claim.CosmosDenom = types.GravityDenom(*contract)
@@ -1166,7 +1168,7 @@ func TestERC20DeployedNoopNearMissesRejected(t *testing.T) {
 }
 
 func TestERC20DeployedNoopAdmissionGates(t *testing.T) {
-	for _, state := range []string{"paused", "unauthorized", "noncontiguous", "unapproved", "drift", "broken mapping", "voucher metadata"} {
+	for _, state := range []string{"paused", "unauthorized", "noncontiguous", unapproved, "drift", "broken mapping", "voucher metadata"} {
 		t.Run(state, func(t *testing.T) {
 			input, ctx := SetupFiveValChain(t)
 			keeper := input.GravityKeeper
@@ -1186,12 +1188,12 @@ func TestERC20DeployedNoopAdmissionGates(t *testing.T) {
 				claim.Orchestrator = AccAddrs[0].String()
 			case "noncontiguous":
 				claim.EventNonce = 2
-			case "unapproved", "drift", "broken mapping":
+			case unapproved, "drift", "broken mapping":
 				require.NoError(t, keeper.setCosmosOriginatedMapping(ctx, metadata.Base, *contract))
 				input.BankKeeper.SetDenomMetaData(ctx, metadata)
 				keeper.SetCosmosBridgeableToken(ctx, metadata)
 				switch state {
-				case "unapproved":
+				case unapproved:
 					keeper.DeleteCosmosBridgeableToken(ctx, metadata.Base)
 				case "drift":
 					metadata.Name = driftedMetaName
